@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Subtitle Voice Sync</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+      --card-bg: rgba(255, 255, 255, 0.05);
+      --card-border: rgba(255, 255, 255, 0.1);
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --accent: #10b981;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --active-row: rgba(99, 102, 241, 0.25);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 950px;
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 24px;
+      padding: 28px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header {
+      text-align: center;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    header p {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    /* Controls Header */
+    .toolbar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      background: rgba(15, 23, 42, 0.5);
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid var(--card-border);
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-group label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    select, input[type="file"], input[type="number"], input[type="range"] {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      font-size: 0.9rem;
+      outline: none;
+    }
+
+    input[type="file"] {
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+
+    /* Visualizer & Display */
+    .display-panel {
+      position: relative;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      height: 120px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+    }
+
+    .subtitle-overlay {
+      font-size: 1.25rem;
+      font-weight: 600;
+      text-align: center;
+      color: #fde047;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.8);
+      z-index: 2;
+      max-width: 90%;
+    }
+
+    .time-badge {
+      position: absolute;
+      top: 10px;
+      left: 14px;
+      font-family: monospace;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    canvas {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0.3;
+      z-index: 1;
+    }
+
+    /* Subtitle List */
+    .subtitle-list-container {
+      height: 250px;
+      overflow-y: auto;
+      background: rgba(15, 23, 42, 0.4);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 8px;
+    }
+
+    .subtitle-item {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+      transition: background 0.2s;
+      cursor: pointer;
+    }
+
+    .subtitle-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .subtitle-item.active {
+      background: var(--active-row);
+      border-left: 4px solid var(--primary);
+    }
+
+    .time-stamp {
+      font-family: monospace;
+      color: var(--text-muted);
+      font-size: 0.8rem;
+    }
+
+    /* Primary Player Controls */
+    .playback-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      justify-content: center;
+    }
+
+    .btn {
+      padding: 12px 24px;
+      border-radius: 50px;
+      border: none;
+      background: var(--primary);
+      color: white;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Scrollbar */
+    .subtitle-list-container::-webkit-scrollbar {
+      width: 6px;
+    }
+    .subtitle-list-container::-webkit-scrollbar-thumb {
+      background: var(--card-border);
+      border-radius: 4px;
+    }
+
+    @media (max-width: 640px) {
+      .subtitle-item {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+      .toolbar {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <header>
+      <h1>Subtitle Voice Sync</h1>
+      <p>Convert SRT subtitles into speech aligned to timestamps</p>
+    </header>
+
+    <!-- Toolbar Settings -->
+    <div class="toolbar">
+      <div class="control-group">
+        <label>Upload Subtitles (.srt)</label>
+        <input type="file" id="srtInput" accept=".srt">
+      </div>
+      <div class="control-group">
+        <label>Voice Output</label>
+        <select id="voiceSelect"><option>Loading voices...</option></select>
+      </div>
+      <div class="control-group">
+        <label>Sync Offset (Seconds)</label>
+        <input type="number" id="syncOffset" value="0.0" step="0.1">
+      </div>
+      <div class="control-group">
+        <label>Speech Speed Rate</label>
+        <input type="range" id="rateRange" min="0.5" max="2" value="1" step="0.1">
+      </div>
+    </div>
+
+    <!-- Active Text Display Panel -->
+    <div class="display-panel">
+      <span class="time-badge" id="timeDisplay">00:00:00.000</span>
+      <div class="subtitle-overlay" id="activeText">Load an SRT file to start...</div>
+      <canvas id="visualizer"></canvas>
+    </div>
+
+    <!-- Interactive Subtitle List -->
+    <div class="subtitle-list-container" id="subtitleList">
+      <div style="text-align: center; color: var(--text-muted); padding: 40px;">
+        No SRT loaded yet. Upload a subtitle file to preview lines.
+      </div>
+    </div>
+
+    <!-- Playback Control Actions -->
+    <div class="playback-bar">
+      <button class="btn btn-secondary" id="resetBtn"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+      <button class="btn" id="playBtn"><i class="fa-solid fa-play"></i> Play Sync</button>
+    </div>
+  </div>
+
+  <script>
+    let subtitles = [];
+    let isPlaying = false;
+    let startTime = 0;
+    let pausedTime = 0;
+    let animationFrameId = null;
+    let currentSubtitleIndex = -1;
+    let synth = window.speechSynthesis;
+    let voices = [];
+
+    const srtInput = document.getElementById('srtInput');
+    const voiceSelect = document.getElementById('voiceSelect');
+    const syncOffsetInput = document.getElementById('syncOffset');
+    const rateRange = document.getElementById('rateRange');
+    const playBtn = document.getElementById('playBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const subtitleList = document.getElementById('subtitleList');
+    const activeText = document.getElementById('activeText');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const canvas = document.getElementById('visualizer');
+    const ctx = canvas.getContext('2d');
+
+    // Populate Available Speech Synthesis Voices
+    function loadVoices() {
+      voices = synth.getVoices();
+      voiceSelect.innerHTML = '';
+      voices.forEach((voice, index) => {
+        const option = document.createElement('option');
+        option.value = index;
+        option.textContent = `${voice.name} (${voice.lang})`;
+        voiceSelect.appendChild(option);
+      });
+    }
+
+    if (speechSynthesis.onvoiceschanged !== undefined) {
+      speechSynthesis.onvoiceschanged = loadVoices;
+    }
+    loadVoices();
+
+    // Parse SRT File Format
+    function parseSRT(data) {
+      const pattern = /(\d+)\r?\n(\d{2}:\d{2}:\d{2},\d{3}) --> (\d{2}:\d{2}:\d{2},\d{3})\r?\n([\s\S]*?)(?=\r?\n\r?\n|\$)/g;
+      const result = [];
+      let match;
+
+      while ((match = pattern.exec(data)) !== null) {
+        result.push({
+          id: match[1],
+          startTime: timeToSeconds(match[2]),
+          endTime: timeToSeconds(match[3]),
+          startStr: match[2],
+          endStr: match[3],
+          text: match[4].replace(/\r?\n/g, ' ').trim()
+        });
+      }
+      return result;
+    }
+
+    function timeToSeconds(timeStr) {
+      const parts = timeStr.split(/[:,]/);
+      return (
+        parseInt(parts[0], 10) * 3600 +
+        parseInt(parts[1], 10) * 60 +
+        parseInt(parts[2], 10) +
+        parseInt(parts[3], 10) / 1000
+      );
+    }
+
+    function formatTime(seconds) {
+      const date = new Date(seconds * 1000);
+      const hh = String(Math.floor(seconds / 3600)).padStart(2, '0');
+      const mm = String(date.getUTCMinutes()).padStart(2, '0');
+      const ss = String(date.getUTCSeconds()).padStart(2, '0');
+      const ms = String(date.getUTCMilliseconds()).padStart(3, '0');
+      return `${hh}:${mm}:${ss}.${ms}`;
+    }
+
+    // Render Subtitle List UI
+    function renderList() {
+      subtitleList.innerHTML = '';
+      subtitles.forEach((sub, idx) => {
+        const div = document.createElement('div');
+        div.className = 'subtitle-item';
+        div.id = `sub-${idx}`;
+        div.innerHTML = `
+          <span class="time-stamp">${sub.startStr}</span>
+          <span>${sub.text}</span>
+        `;
+        div.addEventListener('click', () => jumpToSubtitle(idx));
+        subtitleList.appendChild(div);
+      });
+    }
+
+    // File Input Handler
+    srtInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(event) {
+        subtitles = parseSRT(event.target.result);
+        renderList();
+        resetPlayback();
+      };
+      reader.readAsText(file);
+    });
+
+    // Jump Playback to Specific Subtitle
+    function jumpToSubtitle(index) {
+      if (!subtitles[index]) return;
+      const sub = subtitles[index];
+      const offset = parseFloat(syncOffsetInput.value) || 0;
+      pausedTime = Math.max(0, sub.startTime - offset);
+      if (isPlaying) {
+        startTime = performance.now() - (pausedTime * 1000);
+      }
+      updatePlayback();
+    }
+
+    // Speech Trigger Utility
+    function speakSubtitle(text) {
+      synth.cancel(); // Stop existing speech
+      if (!text) return;
+
+      const utterance = new SpeechSynthesisUtterance(text);
+      if (voices[voiceSelect.value]) {
+        utterance.voice = voices[voiceSelect.value];
+      }
+      utterance.rate = parseFloat(rateRange.value);
+      synth.speak(utterance);
+    }
+
+    // Main Engine Playback Sync Loop
+    function updatePlayback() {
+      if (!isPlaying) return;
+
+      const now = performance.now();
+      const offset = parseFloat(syncOffsetInput.value) || 0;
+      const elapsedTime = (now - startTime) / 1000;
+      const currentSyncTime = elapsedTime + offset;
+
+      timeDisplay.textContent = formatTime(elapsedTime);
+
+      // Identify active subtitle row
+      let activeIndex = subtitles.findIndex(
+        sub => currentSyncTime >= sub.startTime && currentSyncTime <= sub.endTime
+      );
+
+      if (activeIndex !== -1 && activeIndex !== currentSubtitleIndex) {
+        currentSubtitleIndex = activeIndex;
+        const currentSub = subtitles[activeIndex];
+        
+        activeText.textContent = currentSub.text;
+        speakSubtitle(currentSub.text);
+
+        // Highlight Active UI List Item
+        document.querySelectorAll('.subtitle-item').forEach(el => el.classList.remove('active'));
+        const activeEl = document.getElementById(`sub-${activeIndex}`);
+        if (activeEl) {
+          activeEl.classList.add('active');
+          activeEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      } else if (activeIndex === -1 && currentSubtitleIndex !== -1) {
+        // Clear active text when gap in dialogue occurs
+        const lastSub = subtitles[currentSubtitleIndex];
+        if (currentSyncTime > lastSub.endTime) {
+          activeText.textContent = '';
+          currentSubtitleIndex = -1;
+        }
+      }
+
+      drawVisualizer();
+      animationFrameId = requestAnimationFrame(updatePlayback);
+    }
+
+    // Canvas Background Audio Visualizer Mock
+    function drawVisualizer() {
+      canvas.width = canvas.offsetWidth;
+      canvas.height = canvas.offsetHeight;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (!isPlaying || synth.speaking === false) return;
+
+      ctx.fillStyle = '#6366f1';
+      const bars = 30;
+      const barWidth = canvas.width / bars;
+
+      for (let i = 0; i < bars; i++) {
+        const height = Math.random() * (canvas.height * 0.7);
+        ctx.fillRect(i * barWidth, canvas.height - height, barWidth - 2, height);
+      }
+    }
+
+    // Controls Action Listeners
+    playBtn.addEventListener('click', () => {
+      if (subtitles.length === 0) return;
+
+      if (!isPlaying) {
+        isPlaying = true;
+        startTime = performance.now() - (pausedTime * 1000);
+        playBtn.innerHTML = '<i class="fa-solid fa-pause"></i> Pause Sync';
+        updatePlayback();
+      } else {
+        isPlaying = false;
+        pausedTime = (performance.now() - startTime) / 1000;
+        synth.cancel();
+        cancelAnimationFrame(animationFrameId);
+        playBtn.innerHTML = '<i class="fa-solid fa-play"></i> Play Sync';
+      }
+    });
+
+    function resetPlayback() {
+      isPlaying = false;
+      pausedTime = 0;
+      currentSubtitleIndex = -1;
+      synth.cancel();
+      cancelAnimationFrame(animationFrameId);
+      playBtn.innerHTML = '<i class="fa-solid fa-play"></i> Play Sync';
+      timeDisplay.textContent = '00:00:00.000';
+      activeText.textContent = subtitles.length ? 'Ready to sync' : 'Load an SRT file to start...';
+      document.querySelectorAll('.subtitle-item').forEach(el => el.classList.remove('active'));
+    }
+
+    resetBtn.addEventListener('click', resetPlayback);
+  </script>
+</body>
+</html>
